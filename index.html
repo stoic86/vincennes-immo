@@ -102,7 +102,8 @@ function push(){if(!tok)return;pushing=pushing.then(async()=>{try{st('⏳');let 
  if(r.ok)bsha=(await r.json()).content.sha;st(r.ok?'✓ sauvegardé':'⚠️ '+r.status)}catch(e){st('⚠️ '+e)}})}
 function setupSync(){const t=prompt("Token GitHub du compte stoic86 (fine-grained) :\ngithub.com/settings/personal-access-tokens/new → Repository access : Only select → vincennes-immo-data → Permissions : Contents = Read and write.\nLaisser vide pour désactiver.",tok||'');if(t===null)return;
  if(!t){localStorage.removeItem('gh_tok');tok=null;return st('(non synchronisé)')}
- tok=t.trim();localStorage.setItem('gh_tok',tok);const local=B;pull().then(r=>{if(r=='empty'&&local.length){B=local;saveB()}})}
+ tok=t.trim();localStorage.setItem('gh_tok',tok);const local=B;pull().then(r=>{if(!local.length)return;const k=b=>b.id||(b.nom+'|'+b.adr+'|'+b.p);const have=new Set(B.map(k));
+ const add=local.filter(b=>!have.has(k(b)));if(add.length&&confirm(`Ajouter vos ${add.length} bien(s) saisis sur cet appareil au cloud ?`)){B=B.concat(add);saveB()}})}
 // --- fichiers (photos/docs)
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function fileB64(blob){return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)})}
