@@ -42,6 +42,7 @@ Nom<input id=f_nom placeholder="ex : T3 rue de Fontenay">
 Adresse<input id=f_adr placeholder="Tapez l'adresse…" autocomplete=off><div id=sug></div><small id=f_pos>Position : non définie (choisissez une adresse ou cliquez sur la carte)</small><br><br>
 Type<select id=f_t><option value=A>Appartement</option><option value=M>Maison</option></select>
 État<select id=f_n><option value=0>Ancien</option><option value=1>Neuf (VEFA / < 5 ans)</option></select>
+Dépendance (cave, parking, box…)<select id=f_dep><option value=0>Sans</option><option value=1>Avec</option></select>
 Surface (m²)<input id=f_s type=number inputmode=decimal>
 Pièces<input id=f_pc type=number inputmode=numeric>
 Prix (€)<input id=f_p type=number inputmode=numeric>
@@ -150,11 +151,11 @@ function renderFiles(){const el=$('f_files');if(!el)return;const b=edit!=null?B[
 
 const $=id=>document.getElementById(id);
 function openForm(i){edit=i??null;const b=i!=null?B[i]:{};$('mt').textContent=i!=null?'Modifier le bien':'Nouveau bien';
- for(const k of['nom','adr','t','s','pc','p','url','notes'])$('f_'+k).value=b[k]??(k=='t'?'A':'');$('f_n').value=b.n?1:0;pos=b.lat?[b.lat,b.lon]:null;
+ for(const k of['nom','adr','t','s','pc','p','url','notes'])$('f_'+k).value=b[k]??(k=='t'?'A':'');$('f_n').value=b.n?1:0;$('f_dep').value=b.dep?1:0;pos=b.lat?[b.lat,b.lon]:null;
  $('f_pos').textContent=pos?'Position : OK ('+pos.map(v=>v.toFixed(5)).join(', ')+')':'Position : non définie (choisissez une adresse ou cliquez sur la carte)';
  $('f_del').style.display=i!=null?'':'none';$('f_prog').textContent='';renderFiles();$('sug').innerHTML='';$('modal').style.display='flex';pick=true}
 function closeForm(){$('modal').style.display='none';pick=false}
-function saveForm(keep){const b={};for(const k of['nom','adr','t','url','notes'])b[k]=$('f_'+k).value.trim();for(const k of['s','pc','p'])b[k]=+$('f_'+k).value||0;b.n=+$('f_n').value;
+function saveForm(keep){const b={};for(const k of['nom','adr','t','url','notes'])b[k]=$('f_'+k).value.trim();for(const k of['s','pc','p'])b[k]=+$('f_'+k).value||0;b.n=+$('f_n').value;b.dep=+$('f_dep').value;
  if(!pos){alert("Choisissez d’abord une adresse dans la liste (ou appui long sur la carte).");return false}if(!b.s||!b.p){alert('Renseignez d’abord surface et prix.');return false}
  b.lat=pos[0];b.lon=pos[1];const old=edit!=null?B[edit]:{};b.id=old.id||uid();b.f=old.f||[];b.nom=b.nom||b.adr;if(edit!=null)B[edit]=b;else{B.push(b);edit=B.length-1}if(!keep)closeForm();else{$('mt').textContent='Modifier le bien';$('f_del').style.display=''}saveB();return true}
 function delB(){const i=edit;closeForm();delBien(i)}
@@ -176,12 +177,12 @@ function cmpLine(lbl,v,a){if(a.length<3)return `<div class=cmp>${lbl} : trop peu
 function analyse(b){const v=b.p/b.s,zk=document.querySelector('[name=zon]:checked').value,pt=[b.lon,b.lat];
  const zi={};for(const k in ZON)zi[k]=ZON[k].features.findIndex(f=>inGeom(pt,f.geometry));
  const dmin=$('dmin').value,dmax=$('dmax').value+'-31',pc=Math.min(5,Math.max(1,b.pc||1));
- const base=D.filter(x=>x.t==b.t&&x.d>=dmin&&x.d<=dmax&&x.n==(b.n?1:0)),inZ=base.filter(x=>x.zz[zk]==zi[zk]&&zi[zk]>=0);
+ const base=D.filter(x=>x.t==b.t&&x.d>=dmin&&x.d<=dmax&&x.n==(b.n?1:0)&&(x.dep>0)==!!b.dep),inZ=base.filter(x=>x.zz[zk]==zi[zk]&&zi[zk]>=0);
  const P=x=>Math.min(5,Math.max(1,x.pc))==pc,pm=a=>a.map(x=>x.p/x.s);
  const nm=k=>zi[k]>=0?ZON[k].features[zi[k]].properties.name:'hors zone';
- return `<div><b>${fmt(v)} €/m²</b> · ${b.t=='A'?'Appart':'Maison'} ${b.n?'neuf':'ancien'} · ${b.s} m² · ${b.pc} p · ${fmt(b.p)} €</div><small>Quartier : ${nm('iris')} · École : ${nm('ele')} · ${nm('col')}</small>`+
-  cmpLine('Secteur, '+(b.t=='A'?'apparts':'maisons')+(b.n?' neufs':' anciens'),v,pm(inZ))+cmpLine(`Secteur, ${pc}${pc==5?'+':''} pièces`,v,pm(inZ.filter(P)))+
-  cmpLine(`Toute la zone, ${b.t=='A'?'apparts':'maisons'}${b.n?' neufs':' anciens'} ${pc}${pc==5?'+':''} pièces`,v,pm(base.filter(P)))}
+ return `<div><b>${fmt(v)} €/m²</b> · ${b.t=='A'?'Appart':'Maison'} ${b.n?'neuf':'ancien'}${b.dep?' + dép.':''} · ${b.s} m² · ${b.pc} p · ${fmt(b.p)} €</div><small>Quartier : ${nm('iris')} · École : ${nm('ele')} · ${nm('col')}</small>`+
+  cmpLine('Secteur, '+(b.t=='A'?'apparts':'maisons')+(b.n?' neufs':' anciens')+(b.dep?' avec dép.':' sans dép.'),v,pm(inZ))+cmpLine(`Secteur, ${pc}${pc==5?'+':''} pièces`,v,pm(inZ.filter(P)))+
+  cmpLine(`Toute la zone, ${b.t=='A'?'apparts':'maisons'}${b.n?' neufs':' anciens'}${b.dep?' avec dép.':' sans dép.'} ${pc}${pc==5?'+':''} pièces`,v,pm(base.filter(P)))}
 function drawB(){$('biens').innerHTML=B.length?'':'<small>Aucun bien. Ajoutez‑en un (ou clic droit / appui long sur la carte).</small>';
  B.forEach((b,i)=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<input type=checkbox ${b.hide?'':'checked'} onchange="B[${i}].hide=!this.checked;saveB()" title="Afficher sur la carte"> <b>${b.nom}</b> <button onclick="openForm(${i})">✏️</button><button onclick="delBien(${i})">🗑</button>${b.f&&b.f.length?` 📎${b.f.length}`:''}${b.url?` <a href="${b.url}" target=_blank>annonce</a>`:''}${thumbs(i)}${analyse(b)}${b.notes?'<small>'+b.notes.replace(/</g,'&lt;')+'</small>':''}`;
   d.querySelector('b').onclick=()=>{map.setView([b.lat,b.lon],17);document.getElementById('side').classList.remove('open')};$('biens').appendChild(d);
