@@ -18,7 +18,7 @@ label{display:inline-block;margin:2px 8px 2px 0}input[type=number]{width:70px}#s
 #side.open{transform:none}#tog{display:block;width:100%;padding:10px;font-size:16px;margin:-12px 0 8px;border:0;background:#333;color:#fff}#map{height:100vh}}
 </style></head><body>
 <div id="side"><button id=tog onclick="this.parentNode.classList.toggle('open')">☰ Filtres & mes biens</button><h2>Prix immobilier – Vincennes & Bas Montreuil</h2><small>Source : DVF (DGFiP / data.gouv.fr), ventes 2021‑2025. Secteurs scolaires : collèges = Éducation nationale ; élémentaires = délibérations Vincennes (2019) et Montreuil (2019), reconstitués par adresse (BAN) – indicatif, à vérifier auprès des mairies.</small>
-<fieldset><legend>Mes biens</legend><button onclick="openForm()">+ Ajouter un bien</button> <label><input type=checkbox id=showB checked>Afficher</label>
+<fieldset><legend>Mes biens</legend><button onclick="openForm()">+ Ajouter un bien</button> <label><input type=checkbox id=showB checked>Afficher</label> <button onclick="showAll(1)">Tous</button><button onclick="showAll(0)">Aucun</button>
 <div id=biens></div><button onclick="exportB()">Exporter</button><button onclick="document.getElementById('imp').click()">Importer</button><button onclick="setupSync()">☁️ Synchro</button> <small id=syncst></small><input type=file id=imp accept=".json" style="display:none" onchange="importB(this)"></fieldset>
 <fieldset><legend>Commune</legend><label><input type=checkbox class=c value=V checked>Vincennes</label><label><input type=checkbox class=c value=M checked>Bas Montreuil</label></fieldset>
 <fieldset><legend>Type</legend><label><input type=checkbox class=t value=A checked>Appartement</label><label><input type=checkbox class=t value=M checked>Maison</label></fieldset>
@@ -133,7 +133,11 @@ function closeForm(){$('modal').style.display='none';pick=false}
 function saveForm(){const b={};for(const k of['nom','adr','t','url','notes'])b[k]=$('f_'+k).value.trim();for(const k of['s','pc','p'])b[k]=+$('f_'+k).value||0;
  if(!pos)return alert("Choisissez une adresse dans la liste (ou cliquez sur la carte en fermant ce formulaire).");if(!b.s||!b.p)return alert('Surface et prix requis');
  b.lat=pos[0];b.lon=pos[1];const old=edit!=null?B[edit]:{};b.id=old.id||uid();b.f=old.f||[];b.nom=b.nom||b.adr;if(edit!=null)B[edit]=b;else B.push(b);closeForm();saveB()}
-function delB(){if(confirm('Supprimer ce bien ?')){B.splice(edit,1);closeForm();saveB()}}
+function delB(){const i=edit;closeForm();delBien(i)}
+async function delBien(i){const b=B[i];if(!confirm(`Supprimer « ${b.nom} »${b.f&&b.f.length?' et ses '+b.f.length+' fichiers':''} ?`))return;
+ if(tok)for(const f of b.f||[])await fetch(`${GH}/repos/${REPO}/contents/${f.p}`,{method:'DELETE',headers:hdr(),body:JSON.stringify({message:'suppr '+f.n,sha:f.sha})}).catch(()=>{});
+ B.splice(i,1);saveB()}
+function showAll(v){B.forEach(b=>b.hide=!v);saveB()}
 let to;$('f_adr').addEventListener('input',e=>{clearTimeout(to);const q=e.target.value;if(q.length<4)return;to=setTimeout(async()=>{
  const r=await fetch('https://api-adresse.data.gouv.fr/search/?limit=6&lat=48.85&lon=2.435&q='+encodeURIComponent(q)).then(r=>r.json());
  $('sug').innerHTML='';r.features.forEach(f=>{const d=document.createElement('div');d.textContent=f.properties.label;d.onclick=()=>{$('f_adr').value=f.properties.label;pos=[f.geometry.coordinates[1],f.geometry.coordinates[0]];$('f_pos').textContent='Position : OK';$('sug').innerHTML=''};$('sug').appendChild(d)})},300)});
@@ -155,8 +159,8 @@ function analyse(b){const v=b.p/b.s,zk=document.querySelector('[name=zon]:checke
   cmpLine('Secteur, '+(b.t=='A'?'apparts':'maisons')+' anciens',v,pm(inZ))+cmpLine(`Secteur, ${pc}${pc==5?'+':''} pièces`,v,pm(inZ.filter(P)))+
   cmpLine(`Toute la zone, ${pc}${pc==5?'+':''} pièces`,v,pm(base.filter(P)))}
 function drawB(){$('biens').innerHTML=B.length?'':'<small>Aucun bien. Ajoutez‑en un (ou clic droit / appui long sur la carte).</small>';
- B.forEach((b,i)=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<b>${b.nom}</b> <button onclick="openForm(${i})">✏️</button>${b.f&&b.f.length?` 📎${b.f.length}`:''}${b.url?` <a href="${b.url}" target=_blank>annonce</a>`:''}${analyse(b)}${b.notes?'<small>'+b.notes.replace(/</g,'&lt;')+'</small>':''}`;
+ B.forEach((b,i)=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<input type=checkbox ${b.hide?'':'checked'} onchange="B[${i}].hide=!this.checked;saveB()" title="Afficher sur la carte"> <b>${b.nom}</b> <button onclick="openForm(${i})">✏️</button><button onclick="delBien(${i})">🗑</button>${b.f&&b.f.length?` 📎${b.f.length}`:''}${b.url?` <a href="${b.url}" target=_blank>annonce</a>`:''}${analyse(b)}${b.notes?'<small>'+b.notes.replace(/</g,'&lt;')+'</small>':''}`;
   d.querySelector('b').onclick=()=>{map.setView([b.lat,b.lon],17);document.getElementById('side').classList.remove('open')};$('biens').appendChild(d);
-  if($('showB').checked)L.marker([b.lat,b.lon],{zIndexOffset:1000,icon:L.divIcon({className:'bien',html:`<div>★ ${b.nom}</div>`,iconSize:null})}).bindPopup(`<b>${b.nom}</b><br>${b.adr}`+analyse(b)+`<button onclick="openForm(${i})">Modifier</button>`,{maxWidth:320}).addTo(layer)})}
+  if($('showB').checked&&!b.hide)L.marker([b.lat,b.lon],{zIndexOffset:1000,icon:L.divIcon({className:'bien',html:`<div>★ ${b.nom}</div>`,iconSize:null})}).bindPopup(`<b>${b.nom}</b><br>${b.adr}`+analyse(b)+`<button onclick="openForm(${i})">Modifier</button>`,{maxWidth:320}).addTo(layer)})}
 document.querySelectorAll('#side input').forEach(e=>e.addEventListener('input',upd));upd();pull();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 </script></body></html>
