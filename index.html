@@ -93,13 +93,13 @@ const hdr=(x={})=>({Authorization:'Bearer '+tok,Accept:'application/vnd.github+j
 const st=s=>{const e=document.getElementById('syncst');if(e)e.textContent=s};
 const b64=s=>btoa(unescape(encodeURIComponent(s))),ub64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
 async function pull(){if(!tok)return st('(non synchronisé)');try{st('⏳');const r=await fetch(`${GH}/repos/${REPO}/contents/biens.json`,{headers:hdr(),cache:'no-store'});
- if(r.status==404){bsha=null;st('✓ (vide)');return 'empty'}if(!r.ok)throw r.status;const j=await r.json();bsha=j.sha;
- B=JSON.parse(j.content?ub64(j.content):await fetch(j.download_url).then(r=>r.text()));localStorage.setItem('biens',JSON.stringify(B));upd();st('✓ synchronisé')}catch(e){st('⚠️ synchro: '+e)}}
+ if(r.status==404){bsha=null;st('✓ (vide)');return 'empty'}if(!r.ok){const m={401:'jeton invalide ou expiré',403:'jeton sans permission Contents en écriture',404:'dépôt vincennes-immo-data non accessible avec ce jeton'}[r.status]||r.status;alert('Synchro impossible : '+m);throw m}const j=await r.json();bsha=j.sha;
+ B=JSON.parse(j.content?ub64(j.content):await fetch(j.download_url).then(r=>r.text()));localStorage.setItem('biens',JSON.stringify(B));upd();st('✓ synchronisé ('+B.length+' biens)')}catch(e){st('⚠️ synchro: '+e)}}
 let pushing=Promise.resolve();
 const putB=()=>fetch(`${GH}/repos/${REPO}/contents/biens.json`,{method:'PUT',headers:hdr(),body:JSON.stringify({message:'maj biens',content:b64(JSON.stringify(B,null,1)),sha:bsha||undefined})});
 function push(){if(!tok)return;pushing=pushing.then(async()=>{try{st('⏳');let r=await putB();
  if(r.status==409||r.status==422){const g=await fetch(`${GH}/repos/${REPO}/contents/biens.json`,{headers:hdr(),cache:'no-store'});if(g.ok){bsha=(await g.json()).sha;r=await putB()}}
- if(r.ok)bsha=(await r.json()).content.sha;st(r.ok?'✓ sauvegardé':'⚠️ '+r.status)}catch(e){st('⚠️ '+e)}})}
+ if(r.ok)bsha=(await r.json()).content.sha;else alert('Envoi au cloud impossible (erreur '+r.status+'). Vérifiez le jeton : Contents = Read and write sur vincennes-immo-data.');st(r.ok?'✓ sauvegardé ('+B.length+' biens)':'⚠️ '+r.status)}catch(e){st('⚠️ '+e)}})}
 function setupSync(){const t=prompt("Token GitHub du compte stoic86 (fine-grained) :\ngithub.com/settings/personal-access-tokens/new → Repository access : Only select → vincennes-immo-data → Permissions : Contents = Read and write.\nLaisser vide pour désactiver.",tok||'');if(t===null)return;
  if(!t){localStorage.removeItem('gh_tok');tok=null;return st('(non synchronisé)')}
  tok=t.trim();localStorage.setItem('gh_tok',tok);const local=B;pull().then(r=>{if(!local.length)return;const k=b=>b.id||(b.nom+'|'+b.adr+'|'+b.p);const have=new Set(B.map(k));
