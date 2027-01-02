@@ -62,7 +62,7 @@ const map=L.map('map').setView([48.852,2.434],14);
 const ign=L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,attribution:'© IGN Géoplateforme'}).addTo(map);
 const esri=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'});
 L.control.layers({'Plan IGN':ign,'Esri Rues':esri}).addTo(map);
-const layer=L.layerGroup().addTo(map);
+const layer=L.layerGroup().addTo(map);const TOUCH=matchMedia('(pointer:coarse)').matches;const PR=L.canvas({padding:.5,tolerance:TOUCH?14:3});
 const C=['#2c7bb6','#00a6ca','#00ccbc','#90eb9d','#ffff8c','#f9d057','#f29e2e','#e76818','#d7191c'];
 const lo=6500,hi=13500;const col=v=>C[Math.max(0,Math.min(8,Math.floor((v-lo)/(hi-lo)*9)))];
 document.getElementById('lg').innerHTML=C.map(c=>`<span style="background:${c}"></span>`).join('');
@@ -81,13 +81,13 @@ function upd(){
  const zk=document.querySelector('[name=zon]:checked').value,Z=ZON[zk];
  if(view!='pts'){const by={};F.forEach(x=>{const z=x.zz[zk];if(z>=0)(by[z]=by[z]||[]).push(x.p/x.s)});
   Z.features.forEach((f,i)=>{const a=by[i],m=a?med(a):null,nm=f.properties.name;
-   const g=L.geoJSON(f,{style:{color:'#222',weight:zk=='iris'?2:3,dashArray:zk=='iris'?null:'6 4',fillColor:m?col(m):'#999',fillOpacity:m?op:0.1}}).addTo(layer);
+   const g=L.geoJSON(f,{interactive:view!='both',style:{color:'#222',weight:zk=='iris'?2:3,dashArray:zk=='iris'?null:'6 4',fillColor:m?col(m):'#999',fillOpacity:m?op:0.1}}).addTo(layer);
    g.bindPopup(`<b>${zk=='ele'?'École ':''}${nm}</b><br>${m?fmt(m)+' €/m² médian<br>'+a.length+' ventes':'pas de vente'}`);
    const short=zk=='iris'?'':`<span>${nm.replace(/^(Collège|Vincennes – |Montreuil – )/,'')}</span><br>`;
    if(m)L.marker(g.getBounds().getCenter(),{interactive:false,icon:L.divIcon({className:'lbl',html:`<div>${short}${fmt(m)} €<br><span>${a.length} v.</span></div>`,iconSize:[100,zk=='iris'?34:46],iconAnchor:[50,17]})}).addTo(layer)})}
  const MK=[...document.querySelectorAll('.mk:checked')].map(e=>e.value),IC={ele:['#2e7d32','É'],col:['#1565c0','C'],lyc:['#6a1b9a','L']};
  SCH.mk.filter(s=>MK.includes(s.k)).forEach(s=>L.marker([s.lat,s.lon],{icon:L.divIcon({className:'sch',html:`<div style="background:${IC[s.k][0]}">${IC[s.k][1]}</div>`,iconSize:[20,20],iconAnchor:[10,10]})}).bindTooltip(s.n).addTo(layer));
- if(view!='sec')F.forEach(x=>{const m=x.p/x.s;L.circleMarker([x.lat,x.lon],{radius:view=='both'?3.5:5,color:'#333',weight:.5,fillColor:col(m),fillOpacity:.9})
+ if(view!='sec')F.forEach(x=>{const m=x.p/x.s;L.circleMarker([x.lat,x.lon],{renderer:PR,radius:view=='both'?(TOUCH?4.5:3.5):(TOUCH?6:5),color:'#333',weight:.5,fillColor:col(m),fillOpacity:.9})
   .bindPopup(`<b>${x.a}</b><br>${x.d} · ${x.t=='A'?'Appartement':'Maison'}${x.n?' neuf':''}<br>${x.pc} p · ${x.s} m²${x.dep?' · '+x.dep+' dép.':''}<br><b>${fmt(x.p)} €</b> → ${fmt(m)} €/m²`).addTo(layer)});
  const pm=F.map(x=>x.p/x.s);
  document.getElementById('stats').innerHTML=F.length?`<b>${F.length}</b> ventes<br>Médiane : <b>${fmt(med(pm))} €/m²</b><br>Moyenne : ${fmt(pm.reduce((a,b)=>a+b,0)/pm.length)} €/m²<br>Prix médian : ${fmt(med(F.map(x=>x.p)))} €<br>Surface médiane : ${med(F.map(x=>x.s))} m²`:'Aucune vente';
